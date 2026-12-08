@@ -79,6 +79,11 @@ the OOS split do the refusing.
 - **`features.regime_gate`: false** (H024 NULL, 2026-07-22 — hard gate
   immaterial pooled, strictly worse on carriers; soft regime weighting
   stays).
+- **FX cut, project PARKED (operator decision 2026-12-08)**: all 7 FX
+  pairs `enabled: false` in `config/symbols.yaml`, ahead of D001 (evidence:
+  breakeven book, current-config PF 0.907–1.008). Live demo universe =
+  XAUUSD, XAGUSD, BTCUSD, ETHUSD. No new features; the demo runs until
+  D002 answers. Pre-committed exit: carriers PF < 1.2 at n = 100 → stop.
 - **Swap model ships OFF** (`data/swap_rates.json` all zeros). Filling it
   with real cTrader rates and re-running `h4_yearly_stability` is a
   pre-registered check on the FX book.

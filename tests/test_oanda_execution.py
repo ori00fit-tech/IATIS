@@ -274,52 +274,103 @@ def test_ctrader_rejected_order_persists_rejected_status():
     assert "invalid precision" in kwargs["broker_error_message"]
 
 
-def test_ctrader_timeout_checks_broker_truth_and_reports_timeout_unknown():
-    """A timed-out confirmation must never be indistinguishable from a
-    clean rejection — status is TIMEOUT_UNKNOWN, and has_open_position()
-    is consulted immediately (broker truth) rather than blindly assuming
-    failure. This is observation only: it does NOT retry the order."""
+def _timeout_executor():
     executor = TradeExecutor(dry_run=False, broker="ctrader", allow_live_trading=False, pretrade_limits=_NO_PRETRADE_LIMITS)
+    # No real waiting in tests: one broker-truth look, then give up.
+    executor.ctrader_timeout_grace_seconds = 0.0
+    return executor
 
+
+def _timeout_client(has_open_side_effect, positions=()):
     fake_client = MagicMock()
     fake_client.environment = "demo"
-    # First call (the pre-order duplicate guard) says no open position;
-    # second call (the post-timeout broker-truth check) says it IS now
-    # open — simulating a fill whose confirmation simply arrived late.
-    fake_client.has_open_position.side_effect = [False, True]
+    fake_client.has_open_position.side_effect = has_open_side_effect
+    fake_client.get_open_positions.return_value = list(positions)
     fake_client.get_account_info.return_value = MagicMock(balance=200.0)
     fake_client.calculate_volume.return_value = 1000
     fake_client.place_market_order.return_value = MagicMock(
         success=False, error="Order timed out after 15.0s",
     )
+    return fake_client
+
+
+def test_ctrader_timeout_with_broker_confirmed_fill_counts_as_executed():
+    """A timed-out confirmation whose fill the broker DOES show (same
+    symbol + direction) is a LATE FILL: executed=True so scheduler.py logs
+    it to the outcome tracker and the forward counter sees the real trade.
+    Never retried — place_market_order is called exactly once."""
+    executor = _timeout_executor()
+    pos = MagicMock(symbol="EURUSD", direction="SELL", position_id="late42", entry_price=1.0851)
+    # pre-order duplicate guard: none open; post-timeout broker truth: open.
+    fake_client = _timeout_client([False, True], positions=[pos])
+    with patch.object(executor, "_get_client", return_value=fake_client), \
+         patch("storage.execution_attempts.record_execution_attempt") as mock_record:
+        result = executor.execute_from_report(_make_report())
+
+    assert result.executed is True
+    assert result.trade_id == "late42"
+    assert result.entry_price == 1.0851
+    fake_client.place_market_order.assert_called_once()
+    mock_record.assert_called_once()
+    kwargs = mock_record.call_args.kwargs
+    assert kwargs["status"] == "ACCEPTED"
+    assert kwargs["position_id"] == "late42"
+    assert "late fill" in kwargs["broker_error_message"]
+
+
+def test_ctrader_timeout_without_broker_confirmation_is_timeout_unknown():
+    executor = _timeout_executor()
+    fake_client = _timeout_client([False, False])
     with patch.object(executor, "_get_client", return_value=fake_client), \
          patch("storage.execution_attempts.record_execution_attempt") as mock_record:
         result = executor.execute_from_report(_make_report())
 
     assert result.executed is False
-    assert "timed out" in result.skip_reason
-    assert "position IS open" in result.skip_reason
-    assert fake_client.has_open_position.call_count == 2
-    mock_record.assert_called_once()
+    assert "UNKNOWN" in result.skip_reason
+    assert "not retried" in result.skip_reason
+    fake_client.place_market_order.assert_called_once()
     assert mock_record.call_args.kwargs["status"] == "TIMEOUT_UNKNOWN"
 
 
-def test_ctrader_timeout_without_broker_confirmation_says_so():
-    executor = TradeExecutor(dry_run=False, broker="ctrader", allow_live_trading=False, pretrade_limits=_NO_PRETRADE_LIMITS)
+def test_ctrader_timeout_opposite_direction_position_is_not_a_late_fill():
+    """An open position on the symbol in the OTHER direction (the report
+    is BEARISH -> SELL) is not this order's fill — stays TIMEOUT_UNKNOWN, never counted as executed."""
+    executor = _timeout_executor()
+    pos = MagicMock(symbol="EURUSD", direction="BUY", position_id="other", entry_price=1.08)
+    fake_client = _timeout_client([False, True], positions=[pos])
+    with patch.object(executor, "_get_client", return_value=fake_client), \
+         patch("storage.execution_attempts.record_execution_attempt") as mock_record:
+        result = executor.execute_from_report(_make_report())
 
-    fake_client = MagicMock()
-    fake_client.environment = "demo"
-    fake_client.has_open_position.side_effect = [False, False]
-    fake_client.get_account_info.return_value = MagicMock(balance=200.0)
-    fake_client.calculate_volume.return_value = 1000
-    fake_client.place_market_order.return_value = MagicMock(
-        success=False, error="Order timed out after 15.0s",
-    )
+    assert result.executed is False
+    assert mock_record.call_args.kwargs["status"] == "TIMEOUT_UNKNOWN"
+
+
+def test_ctrader_timeout_broker_check_error_is_unknown_not_crash():
+    executor = _timeout_executor()
+    fake_client = _timeout_client([False, RuntimeError("socket gone")])
+    with patch.object(executor, "_get_client", return_value=fake_client), \
+         patch("storage.execution_attempts.record_execution_attempt") as mock_record:
+        result = executor.execute_from_report(_make_report())
+
+    assert result.executed is False
+    assert mock_record.call_args.kwargs["status"] == "TIMEOUT_UNKNOWN"
+
+
+def test_ctrader_timeout_waits_for_a_late_event_within_grace():
+    """The fill event can arrive a few seconds after the 15s order timeout;
+    broker truth is polled within the grace window, not read just once."""
+    executor = _timeout_executor()
+    executor.ctrader_timeout_grace_seconds = 1.0
+    executor.ctrader_timeout_poll_seconds = 0.05
+    pos = MagicMock(symbol="EURUSD", direction="SELL", position_id="slow1", entry_price=1.085)
+    fake_client = _timeout_client([False, False, False, True], positions=[pos])
     with patch.object(executor, "_get_client", return_value=fake_client), \
          patch("storage.execution_attempts.record_execution_attempt"):
         result = executor.execute_from_report(_make_report())
 
-    assert "no open position" in result.skip_reason
+    assert result.executed is True
+    assert result.trade_id == "slow1"
 
 
 def test_ctrader_accepted_order_persists_accepted_status():

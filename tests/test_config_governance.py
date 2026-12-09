@@ -26,16 +26,16 @@ from utils.helpers import load_config
 # The exact (enabled, internal, min_score, rr, symbol) tuples the
 # pre-split monolithic config.yaml carried, in order.
 _EXPECTED_SYMBOLS = [
-    (True, "EURUSD", 60, 2.0, "EUR/USD"),
-    (True, "GBPUSD", 58, 2.0, "GBP/USD"),
-    (True, "USDJPY", 58, 2.0, "USD/JPY"),
-    (True, "USDCHF", 58, 2.0, "USD/CHF"),
+    (False, "EURUSD", 60, 2.0, "EUR/USD"),
+    (False, "GBPUSD", 58, 2.0, "GBP/USD"),
+    (False, "USDJPY", 58, 2.0, "USD/JPY"),
+    (False, "USDCHF", 58, 2.0, "USD/CHF"),
     (False, "AUDUSD", 55, 2.0, "AUD/USD"),
     (False, "USDCAD", 58, 2.0, "USD/CAD"),
     (False, "NZDUSD", 60, 2.0, "NZD/USD"),
-    (True, "EURJPY", 58, 2.0, "EUR/JPY"),
-    (True, "GBPJPY", 60, 2.0, "GBP/JPY"),
-    (True, "AUDJPY", 58, 2.0, "AUD/JPY"),
+    (False, "EURJPY", 58, 2.0, "EUR/JPY"),
+    (False, "GBPJPY", 60, 2.0, "GBP/JPY"),
+    (False, "AUDJPY", 58, 2.0, "AUD/JPY"),
     (False, "EURGBP", 58, 2.0, "EUR/GBP"),
     (False, "EURCHF", 58, 2.0, "EUR/CHF"),
     (True, "XAUUSD", 55, 2.5, "XAU/USD"),
@@ -116,7 +116,9 @@ def test_load_config_symbols_carry_governance_metadata():
     symbols = {s["internal"]: s for s in config["data"]["twelve_data_symbols"]}
 
     assert symbols["EURUSD"]["asset_class"] == "fx_major"
-    assert symbols["EURUSD"]["status"] == "ACTIVE"
+    # FX cut by operator decision 2026-12-08 (carriers-only demo).
+    assert symbols["EURUSD"]["status"] == "PAUSED"
+    assert symbols["XAUUSD"]["status"] == "ACTIVE"
     assert symbols["EURGBP"]["asset_class"] == "fx_minor"
     assert symbols["EURGBP"]["status"] == "RETIRED"
     assert symbols["AUDUSD"]["status"] == "PAUSED"

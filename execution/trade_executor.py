@@ -233,6 +233,41 @@ class TradeExecutor:
 
         return order, decision
 
+    # cTrader timeout handling. A confirmation that times out is
+    # AMBIGUOUS, never a rejection: the broker may have filled the order
+    # and the execution event simply arrived late. These bound how long
+    # broker truth (client._positions, updated by the async event stream)
+    # is watched before the attempt is recorded as TIMEOUT_UNKNOWN.
+    ctrader_timeout_grace_seconds: float = 10.0
+    ctrader_timeout_poll_seconds: float = 0.5
+
+    def _await_late_ctrader_fill(self, client, symbol: str, direction: str):
+        """Watch broker truth for a late fill of the order that just timed
+        out. Returns the matching OpenPosition, or None. Read-only: never
+        places, retries, or closes anything.
+
+        A match requires the same symbol AND the same direction. The
+        pre-order duplicate guard already proved no position on `symbol`
+        existed before submission, and scheduler.py is the sole submitter,
+        so a matching position appearing now is this order's fill. An
+        out-of-band manual trade in the same seconds is the residual risk,
+        as in _pretrade_check's TOCTOU note."""
+        import time
+
+        deadline = time.monotonic() + max(0.0, self.ctrader_timeout_grace_seconds)
+        while True:
+            try:
+                if client.has_open_position(symbol):
+                    for pos in client.get_open_positions():
+                        if getattr(pos, "symbol", None) == symbol and \
+                                str(getattr(pos, "direction", "")).upper() == direction:
+                            return pos
+            except Exception as exc:
+                logger.warning(f"late-fill check for {symbol} failed: {exc}")
+            if time.monotonic() >= deadline:
+                return None
+            time.sleep(max(0.01, self.ctrader_timeout_poll_seconds))
+
     def _get_client(self):
         """Lazy-load broker client.
 
@@ -486,15 +521,41 @@ class TradeExecutor:
                     # this one timed out or was cleanly rejected).
                     is_timeout = "timed out" in (result.error or "").lower()
                     if is_timeout:
+                        late_fill = self._await_late_ctrader_fill(client, symbol, direction)
+                        if late_fill is not None:
+                            # The broker DID fill it; only the confirmation
+                            # was late. Recording it as executed is what
+                            # lets scheduler.py log it to the outcome
+                            # tracker. Otherwise a real demo trade would
+                            # silently never reach the forward counter
+                            # (D001/D002). No retry is ever made.
+                            _record_ctrader_attempt(
+                                report=report, symbol=symbol, direction=direction,
+                                volume=volume, entry=entry, sl=sl, tp=tp,
+                                status="ACCEPTED",
+                                normalized_entry=late_fill.entry_price,
+                                position_id=late_fill.position_id,
+                                error=f"late fill confirmed from broker positions after: {result.error}",
+                            )
+                            logger.warning(
+                                f"⚠️ cTrader confirmation timed out but broker shows "
+                                f"{direction} {symbol} pos_id={late_fill.position_id}: "
+                                f"recorded as a LATE FILL (no retry)."
+                            )
+                            return ExecutionResult(
+                                executed=True, symbol=symbol,
+                                direction=direction, units=volume,
+                                entry_price=late_fill.entry_price or float(entry),
+                                stop_loss=float(sl), take_profit=float(tp),
+                                trade_id=late_fill.position_id, dry_run=False,
+                            )
                         status = "TIMEOUT_UNKNOWN"
-                        try:
-                            broker_confirms_open = client.has_open_position(symbol)
-                        except Exception:
-                            broker_confirms_open = False
                         skip_reason = (
-                            f"cTrader order confirmation timed out; broker "
-                            f"{'now reports a position IS open — do not retry' if broker_confirms_open else 'reports no open position (yet)'}"
+                            f"cTrader order confirmation timed out; broker reports no "
+                            f"matching open position after {self.ctrader_timeout_grace_seconds:.0f}s "
+                            f"grace. Outcome UNKNOWN, not retried (reconciliation flags a later fill)"
                         )
+                        logger.error(f"❓ {skip_reason} [{direction} {symbol}]")
                     else:
                         status = "REJECTED"
                         skip_reason = f"cTrader error: {result.error}"

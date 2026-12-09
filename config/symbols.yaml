@@ -32,45 +32,45 @@
 # originally made — those dates predate this file and are recorded in
 # the PF/WR/maxDD comments themselves and in docs/STRATEGY_EVIDENCE_2026-07.md.
 
-- enabled: true
+- enabled: false
   internal: EURUSD
   min_score: 60
   rr: 2.0
   symbol: EUR/USD
   asset_class: fx_major
-  status: ACTIVE
-  status_reason: "FX book overall is statistically indistinguishable from breakeven (three independent confirmations, see CLAUDE.md); this pair has no individual disqualifying measurement — kept per D001 (cut only triggers on aggregate forward FX PF < 1.0 @ n>=40)."
-  status_since: "2026-07-12"
+  status: PAUSED
+  status_reason: "Operator decision 2026-12-08 (project parked, carriers-only demo): FX cut ahead of D001. Evidence: FX book indistinguishable from breakeven (three confirmations) and the 2026-07-13 current-config re-run put all 7 kept pairs at PF 0.907-1.008. Revisit only via a new pre-registered hypothesis."
+  status_since: "2026-12-08"
 
-- enabled: true
+- enabled: false
   internal: GBPUSD
   min_score: 58
   rr: 2.0
   symbol: GBP/USD
   asset_class: fx_major
-  status: ACTIVE
-  status_reason: "No individual disqualifying measurement; see EURUSD note on aggregate FX book status."
-  status_since: "2026-07-12"
+  status: PAUSED
+  status_reason: "Operator decision 2026-12-08 (project parked, carriers-only demo): FX cut ahead of D001. Evidence: FX book indistinguishable from breakeven (three confirmations) and the 2026-07-13 current-config re-run put all 7 kept pairs at PF 0.907-1.008. Revisit only via a new pre-registered hypothesis."
+  status_since: "2026-12-08"
 
-- enabled: true
+- enabled: false
   internal: USDJPY
   min_score: 58
   rr: 2.0
   symbol: USD/JPY
   asset_class: fx_major
-  status: ACTIVE
-  status_reason: "No individual disqualifying measurement; see EURUSD note on aggregate FX book status."
-  status_since: "2026-07-12"
+  status: PAUSED
+  status_reason: "Operator decision 2026-12-08 (project parked, carriers-only demo): FX cut ahead of D001. Evidence: FX book indistinguishable from breakeven (three confirmations) and the 2026-07-13 current-config re-run put all 7 kept pairs at PF 0.907-1.008. Revisit only via a new pre-registered hypothesis."
+  status_since: "2026-12-08"
 
-- enabled: true
+- enabled: false
   internal: USDCHF
   min_score: 58
   rr: 2.0
   symbol: USD/CHF
   asset_class: fx_major
-  status: ACTIVE
-  status_reason: "No individual disqualifying measurement; see EURUSD note on aggregate FX book status."
-  status_since: "2026-07-12"
+  status: PAUSED
+  status_reason: "Operator decision 2026-12-08 (project parked, carriers-only demo): FX cut ahead of D001. Evidence: FX book indistinguishable from breakeven (three confirmations) and the 2026-07-13 current-config re-run put all 7 kept pairs at PF 0.907-1.008. Revisit only via a new pre-registered hypothesis."
+  status_since: "2026-12-08"
 
 - enabled: false
   internal: AUDUSD
@@ -102,35 +102,35 @@
   status_reason: "PF 0.985 (n=286) — at breakeven, no measured edge, disabled."
   status_since: "2026-07-12"
 
-- enabled: true
+- enabled: false
   internal: EURJPY
   min_score: 58
   rr: 2.0
   symbol: EUR/JPY
   asset_class: fx_minor
-  status: ACTIVE
-  status_reason: "No individual disqualifying measurement; see EURUSD note on aggregate FX book status."
-  status_since: "2026-07-12"
+  status: PAUSED
+  status_reason: "Operator decision 2026-12-08 (project parked, carriers-only demo): FX cut ahead of D001. Evidence: FX book indistinguishable from breakeven (three confirmations) and the 2026-07-13 current-config re-run put all 7 kept pairs at PF 0.907-1.008. Revisit only via a new pre-registered hypothesis."
+  status_since: "2026-12-08"
 
-- enabled: true
+- enabled: false
   internal: GBPJPY
   min_score: 60
   rr: 2.0
   symbol: GBP/JPY
   asset_class: fx_minor
-  status: ACTIVE
-  status_reason: "No individual disqualifying measurement; see EURUSD note on aggregate FX book status."
-  status_since: "2026-07-12"
+  status: PAUSED
+  status_reason: "Operator decision 2026-12-08 (project parked, carriers-only demo): FX cut ahead of D001. Evidence: FX book indistinguishable from breakeven (three confirmations) and the 2026-07-13 current-config re-run put all 7 kept pairs at PF 0.907-1.008. Revisit only via a new pre-registered hypothesis."
+  status_since: "2026-12-08"
 
-- enabled: true
+- enabled: false
   internal: AUDJPY
   min_score: 58
   rr: 2.0
   symbol: AUD/JPY
   asset_class: fx_minor
-  status: ACTIVE
-  status_reason: "No individual disqualifying measurement; see EURUSD note on aggregate FX book status."
-  status_since: "2026-07-12"
+  status: PAUSED
+  status_reason: "Operator decision 2026-12-08 (project parked, carriers-only demo): FX cut ahead of D001. Evidence: FX book indistinguishable from breakeven (three confirmations) and the 2026-07-13 current-config re-run put all 7 kept pairs at PF 0.907-1.008. Revisit only via a new pre-registered hypothesis."
+  status_since: "2026-12-08"
 
 - enabled: false
   internal: EURGBP
